@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NexusRAG | Chat Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;--bg:#0b1326;--panel:#171f33;--raised:#222a3d;--text:#dae2fd;--muted:#bdc8d1;--cyan:#8ed5ff;--violet:#c0c1ff;--gold:#ffc176}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 Inter,sans-serif}button,a{color:inherit}button{cursor:pointer}header,nav{position:fixed;z-index:5;background:#0b1326ed;backdrop-filter:blur(16px)}header{inset:0 0 auto;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #ffffff0d}nav{inset:auto 0 0;display:flex;justify-content:center;gap:26px;padding:12px;border-top:1px solid #ffffff12}nav a{text-decoration:none;color:var(--muted);font:600 10px 'JetBrains Mono',monospace;text-transform:uppercase}nav a[aria-current]{color:var(--cyan)}main{max-width:760px;margin:0 auto;padding:78px 16px 180px}.brand{font-weight:700;font-size:18px}.eyebrow,.mono{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.status{background:var(--raised);border-radius:999px;padding:5px 12px;color:var(--muted);font:600 10px 'JetBrains Mono',monospace}.message{margin:24px 0;padding:16px;border-radius:16px;background:#171f33}.user{margin-left:auto;max-width:88%;background:#3131c055}.citation{border:0;border-radius:999px;background:var(--raised);color:var(--cyan);padding:3px 8px}.source{margin-top:8px;padding:10px;border-radius:8px;background:#0b1326;color:var(--muted)}.hidden{display:none}.code{overflow:auto;background:#060e20;padding:14px;border-radius:10px;color:var(--cyan);font:12px/1.7 'JetBrains Mono',monospace}.composer{position:fixed;z-index:4;bottom:64px;left:0;right:0;padding:12px 16px;background:linear-gradient(transparent,var(--bg) 35%)}.composer-inner{max-width:728px;margin:auto;display:flex;gap:8px;padding:8px;border-radius:16px;background:var(--raised)}textarea{flex:1;min-width:0;resize:none;background:transparent;border:0;color:var(--text);font:14px Inter;padding:12px;outline:none}button.send{border:0;border-radius:12px;background:var(--cyan);color:#00354a;padding:0 18px;font-weight:700}.secondary{border:0;background:transparent;color:var(--muted);padding:10px}@media(max-width:520px){main{padding-inline:12px}.user{max-width:95%}}
+  </style>
+  <link rel="stylesheet" href="theme.css?v=2">
+  <script src="theme.js?v=2"></script>
+</head>
+<body>
+  <header class="page-header">
+    <a class="page-brand" href="index.html" aria-label="NexusRAG home"><span class="brand-mark" aria-hidden="true">N</span><span>NexusRAG</span></a>
+    <div class="page-actions"><span class="page-title">Chat workspace</span><a class="home-button" href="index.html" aria-label="Back to home"><span aria-hidden="true">←</span><span>Home</span></a><a class="home-button" href="settings.html" aria-label="Settings"><span aria-hidden="true">⚙</span></a></div>
+  </header>
+  <main>
+    <div class="row"><span class="status" id="network" aria-live="polite">● Checking backend</span><button class="secondary" id="sync">Check Backend</button></div>
+    <div id="messages" aria-live="polite"></div>
+  </main>
+  <div class="composer"><div class="composer-inner"><textarea id="prompt" rows="1" placeholder="Query knowledge graph or documents..." aria-label="Question"></textarea><button class="send" id="submit" aria-label="Send question">↑</button></div></div>
+  <nav><a href="chat.html" aria-current="page">Workspace</a><a href="knowledge-vault.html">Vault</a><a href="settings.html">Settings</a></nav>
+  <script>
+    const prompt=document.getElementById('prompt');
+    const messages=document.getElementById('messages');
+    const network=document.getElementById('network');
+    const submit=document.getElementById('submit');
+    const endpoint=()=> (localStorage.getItem('nexusrag.endpoint')||'http://localhost:8000').replace(/\/+$/,'');
+    const topK=()=>Math.min(10,Math.max(1,Number(localStorage.getItem('nexusrag.topK'))||5));
+    const initialQuestion=new URLSearchParams(window.location.search).get('q');
+    if(initialQuestion){
+      prompt.value=initialQuestion.slice(0,2000);
+      prompt.style.height='auto';
+      prompt.style.height=prompt.scrollHeight+'px';
+      prompt.focus();
+      history.replaceState(null,'',window.location.pathname);
+    }
+
+    async function checkBackend(){
+      network.textContent='● Checking backend';
+      try{
+        const response=await fetch(`${endpoint()}/health/ready`);
+        network.textContent=response.ok?'● Backend ready':'● Backend unavailable';
+      }catch(error){
+        network.textContent='● Backend unreachable';
+      }
+    }
+
+    function appendMessage(className,text){
+      const message=document.createElement('section');
+      message.className=`message ${className}`;
+      message.textContent=text;
+      messages.append(message);
+      return message;
+    }
+
+    function renderAnswer(message,data){
+      message.replaceChildren();
+      const heading=document.createElement('div');
+      heading.className='eyebrow';
+      heading.textContent=`NexusRAG · ${data.sources.length} source${data.sources.length===1?'':'s'}`;
+      const answer=document.createElement('p');
+      answer.textContent=data.answer;
+      message.append(heading,answer);
+
+      for(const source of data.sources){
+        const details=document.createElement('details');
+        details.className='source';
+        const summary=document.createElement('summary');
+        summary.textContent=`${source.source||'Source'} · ${source.parent_id}`;
+        details.append(summary);
+        if(source.child_ids?.length){
+          const children=document.createElement('div');
+          children.textContent=`Matched chunks: ${source.child_ids.join(', ')}`;
+          details.append(children);
+        }
+        message.append(details);
+      }
+    }
+
+    async function sendQuestion(){
+      const question=prompt.value.trim();
+      if(!question||submit.disabled)return;
+      appendMessage('user',question);
+      prompt.value='';
+      prompt.style.height='auto';
+      submit.disabled=true;
+      const responseMessage=appendMessage('assistant','Connecting to the knowledge base...');
+      try{
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),310000);
+        let response;
+        try{
+          response=await fetch(`${endpoint()}/v1/query`,{
+            method:'POST',
+            headers:{'Content-Type':'application/json','Accept':'application/json'},
+            body:JSON.stringify({question,top_k:topK()}),
+            signal:controller.signal
+          });
+        }finally{
+          clearTimeout(timeout);
+        }
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
+        renderAnswer(responseMessage,data);
+        network.textContent='● Backend ready';
+      }catch(error){
+        responseMessage.textContent=error.name==='AbortError'
+          ?'The request timed out. Check the backend and try again.'
+          :`Could not reach the RAG backend: ${error.message}`;
+        network.textContent='● Backend unreachable';
+      }finally{
+        submit.disabled=false;
+        prompt.focus();
+      }
+    }
+
+    prompt.addEventListener('input',()=>{prompt.style.height='auto';prompt.style.height=prompt.scrollHeight+'px'});
+    prompt.addEventListener('keydown',event=>{
+      if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendQuestion()}
+    });
+    submit.addEventListener('click',sendQuestion);
+    document.getElementById('sync').addEventListener('click',checkBackend);
+    checkBackend();
+  </script>
+</body>
+</html>

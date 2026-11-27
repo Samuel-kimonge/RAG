@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NexusRAG | Knowledge Vault</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;--bg:#0b1326;--panel:#171f33;--raised:#222a3d;--text:#dae2fd;--muted:#bdc8d1;--cyan:#8ed5ff;--violet:#c0c1ff;--gold:#ffc176}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,sans-serif}header,nav{position:fixed;z-index:3;background:#0b1326ed;backdrop-filter:blur(16px)}header{inset:0 0 auto;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #ffffff0d}nav{inset:auto 0 0;display:flex;justify-content:center;gap:26px;padding:12px;border-top:1px solid #ffffff12}nav a{color:var(--muted);text-decoration:none;font:600 10px 'JetBrains Mono',monospace;text-transform:uppercase}nav a[aria-current]{color:var(--cyan)}main{max-width:760px;margin:auto;padding:82px 16px 90px}.brand{font-weight:700;font-size:18px}.eyebrow{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}.stat,.card{background:var(--panel);border-radius:10px;padding:14px}.stat{text-align:center}.stat strong{display:block;font-size:20px}.stat span,.meta{color:var(--muted);font:10px 'JetBrains Mono',monospace}.upload{display:block;background:var(--raised);border:1px dashed #65758b;border-radius:12px;padding:26px;text-align:center;margin:14px 0;cursor:pointer}.upload input{max-width:100%;margin-top:12px}.search{width:100%;padding:12px;border:0;border-radius:9px;background:var(--raised);color:var(--text);font:14px Inter;margin-bottom:12px}.card{margin:10px 0}.card h2{font-size:15px;margin:0 0 6px}.actions{display:flex;justify-content:space-between;align-items:center;margin-top:12px}.actions button{border:0;border-radius:7px;background:#2d3449;color:var(--cyan);padding:8px 10px}.hidden{display:none}.notice{color:var(--gold);font-size:12px}@media(max-width:500px){main{padding-inline:12px}}
+  </style>
+  <link rel="stylesheet" href="theme.css?v=2">
+  <script src="theme.js?v=2"></script>
+</head>
+<body>
+  <header class="page-header">
+    <a class="page-brand" href="index.html" aria-label="NexusRAG home"><span class="brand-mark" aria-hidden="true">N</span><span>NexusRAG</span></a>
+    <div class="page-actions"><span class="page-title">Knowledge vault</span><a class="home-button" href="index.html" aria-label="Back to home"><span aria-hidden="true">←</span><span>Home</span></a><a class="home-button" href="settings.html" aria-label="Settings"><span aria-hidden="true">⚙</span></a></div>
+  </header>
+  <main>
+    <div class="row"><span class="eyebrow">Indexed documents</span><span class="meta">Cloud-backed · API required</span></div>
+    <section class="stats"><div class="stat"><strong id="document-count">0</strong><span>Total Docs</span></div><div class="stat"><strong id="chunk-count">0</strong><span>Chunks</span></div><div class="stat"><strong id="storage-used">0 MB</strong><span>Stored</span></div></section>
+    <label class="upload">Choose Knowledge Assets<br><span class="meta">PDF · DOCX · TXT · CSV · Max 50MB each</span><br><input id="file" type="file" accept=".pdf,.docx,.txt,.csv" multiple></label>
+    <button id="process" type="button" disabled style="width:100%;padding:11px;border:0;border-radius:7px;background:var(--cyan);color:#00354a;font-weight:600;cursor:pointer">Process selected</button>
+    <p id="notice" class="notice" aria-live="polite"></p>
+    <div class="row"><h1 style="font-size:18px">Documents</h1><span class="meta" id="document-status">Connecting...</span></div>
+    <input id="search" class="search" type="search" placeholder="Search knowledge entries..." aria-label="Search documents">
+    <div id="documents"></div>
+  </main>
+  <nav><a href="chat.html">Workspace</a><a href="knowledge-vault.html" aria-current="page">Vault</a><a href="settings.html">Settings</a></nav>
+  <script>
+    const fileInput=document.getElementById('file');
+    const processButton=document.getElementById('process');
+    const notice=document.getElementById('notice');
+    const documentsElement=document.getElementById('documents');
+    const apiEndpoint=(localStorage.getItem('nexusrag.endpoint')||'http://localhost:8000').replace(/\/+$/,'');
+    const formatSize=bytes=>bytes>=1024*1024?`${(bytes/1024/1024).toFixed(1)} MB`:`${Math.max(1,Math.round(bytes/1024))} KB`;
+
+    function renderDocuments(documents){
+      documentsElement.textContent='';
+      let totalChunks=0;
+      let totalBytes=0;
+      for(const document of documents){
+        totalChunks+=document.chunks;
+        totalBytes+=document.size_bytes;
+        const card=document.createElement('article');
+        card.className='card';
+        const heading=document.createElement('div');
+        heading.className='row';
+        const title=document.createElement('h2');
+        title.textContent=document.filename;
+        const state=document.createElement('span');
+        state.className='meta';
+        state.textContent='READY';
+        heading.append(title,state);
+        const details=document.createElement('div');
+        details.className='meta';
+        const indexedAt=document.indexed_at?new Date(document.indexed_at).toLocaleString():'Indexed';
+        details.textContent=`${document.chunks} chunks · ${formatSize(document.size_bytes)} · ${indexedAt}`;
+        card.append(heading,details);
+        documentsElement.append(card);
+      }
+      document.getElementById('document-count').textContent=documents.length;
+      document.getElementById('chunk-count').textContent=totalChunks.toLocaleString();
+      document.getElementById('storage-used').textContent=`${(totalBytes/1024/1024).toFixed(1)} MB`;
+      document.getElementById('document-status').textContent=`${documents.length} ready`;
+      if(!documents.length){
+        documentsElement.textContent='No documents indexed yet.';
+        documentsElement.className='meta';
+      }else{
+        documentsElement.className='';
+      }
+    }
+
+    async function refreshDocuments(){
+      const response=await fetch(`${apiEndpoint}/v1/documents`);
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
+      renderDocuments(data.documents||[]);
+    }
+
+    fileInput.addEventListener('change',()=>{
+      const count=fileInput.files.length;
+      processButton.disabled=count===0;
+      notice.textContent=count?`${count} file${count===1?'':'s'} selected.`:'';
+    });
+    processButton.addEventListener('click',async()=>{
+      processButton.disabled=true;
+      try{
+        for(const file of fileInput.files){
+          notice.textContent=`Processing ${file.name}...`;
+          const form=new FormData();
+          form.append('file',file);
+          const response=await fetch(`${apiEndpoint}/v1/documents`,{method:'POST',body:form});
+          const result=await response.json();
+          if(!response.ok)throw new Error(result.detail||`Request failed (${response.status})`);
+          notice.textContent=`Indexed ${result.filename}: ${result.chunks} chunks.`;
+        }
+        fileInput.value='';
+        await refreshDocuments();
+      }catch(error){
+        notice.textContent=`Processing failed: ${error.message}`;
+      }finally{
+        processButton.disabled=fileInput.files.length===0;
+      }
+    });
+    document.getElementById('search').addEventListener('input',event=>{
+      const query=event.target.value.toLowerCase();
+      document.querySelectorAll('#documents .card').forEach(card=>card.hidden=!card.querySelector('h2').textContent.toLowerCase().includes(query));
+    });
+    refreshDocuments().catch(error=>{
+      document.getElementById('document-status').textContent='Backend unavailable';
+      documentsElement.textContent=`Could not load documents: ${error.message}`;
+    });
+  </script>
+</body>
+</html>

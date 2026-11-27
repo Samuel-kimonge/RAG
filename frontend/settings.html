@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NexusRAG | RAG Settings</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;--bg:#0b1326;--panel:#171f33;--raised:#222a3d;--text:#dae2fd;--muted:#bdc8d1;--cyan:#8ed5ff;--violet:#c0c1ff;--gold:#ffc176}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,sans-serif}header,nav{position:fixed;z-index:3;background:#0b1326ed;backdrop-filter:blur(16px)}header{inset:0 0 auto;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #ffffff0d}nav{inset:auto 0 0;display:flex;justify-content:center;gap:26px;padding:12px;border-top:1px solid #ffffff12}nav a{color:var(--muted);text-decoration:none;font:600 10px 'JetBrains Mono',monospace;text-transform:uppercase}nav a[aria-current]{color:var(--cyan)}main{max-width:760px;margin:auto;padding:82px 16px 100px}.brand{font-weight:700;font-size:18px}.eyebrow,label small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}section{background:var(--panel);padding:16px;border-radius:10px;margin:14px 0}h1{font-size:20px;margin:0 0 14px}h2{font-size:15px;margin:0 0 14px}.field{margin:14px 0}.field label{display:block;color:var(--muted);margin-bottom:7px}.field input[type=url],.field input[type=password],select{width:100%;padding:11px;border:0;border-radius:7px;background:#131b2e;color:var(--text);font:14px Inter}input[type=range]{width:100%;accent-color:var(--cyan)}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.row button,button.primary{border:0;border-radius:7px;padding:10px 12px;background:#2d3449;color:var(--text);cursor:pointer}.primary{background:var(--cyan)!important;color:#00354a!important;font-weight:600}.value{color:var(--cyan);font:12px 'JetBrains Mono',monospace}.notice{color:var(--gold);min-height:20px}.radio-row{display:flex;gap:10px;color:var(--muted)}@media(max-width:500px){main{padding-inline:12px}}
+  </style>
+  <link rel="stylesheet" href="theme.css?v=2">
+  <script src="theme.js?v=2"></script>
+</head>
+<body>
+  <header class="page-header">
+    <a class="page-brand" href="index.html" aria-label="NexusRAG home"><span class="brand-mark" aria-hidden="true">N</span><span>NexusRAG</span></a>
+    <div class="page-actions"><span class="page-title">Preferences &amp; connection</span><a class="home-button" href="index.html" aria-label="Back to home"><span aria-hidden="true">←</span><span>Home</span></a></div>
+  </header>
+  <main>
+    <h1>Inference &amp; RAG Engine</h1>
+    <section><h2>Backend Connection</h2>
+      <div class="field"><label for="endpoint">Host Endpoint</label><input id="endpoint" type="url" value="http://localhost:8000"></div>
+      <div class="row"><button id="ping">Ping Backend</button><span class="value" id="ping-result">Not checked</span></div>
+    </section>
+    <section aria-labelledby="appearance-title">
+      <h2 id="appearance-title">Appearance</h2>
+      <div class="field">
+        <label for="theme-preference">Color theme</label>
+        <select id="theme-preference">
+          <option value="dashboard">Dashboard</option>
+          <option value="system">System default</option>
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+          <option value="ocean">Ocean</option>
+          <option value="ember">Ember</option>
+        </select>
+        <p class="theme-note" id="theme-status" aria-live="polite">Theme: Dashboard</p>
+      </div>
+    </section>
+    <section><h2>Model &amp; Retrieval</h2>
+      <div class="field"><label for="model">Answer model</label><select id="model"><option selected>Claude Sonnet 4.6</option></select></div>
+      <div class="field"><div class="row"><label for="topk">Top-K Retrieved Chunks</label><output class="value" id="topk-value">5</output></div><input id="topk" type="range" min="1" max="10" value="5"></div>
+      <p class="eyebrow">Gemini embeddings · 768 dimensions</p>
+    </section>
+    <section><h2>Offline &amp; Storage</h2><p>Full offline use is unavailable. Ingestion and question answering require the API plus network access to Gemini and Claude.</p><div class="row" style="margin-top:14px"><button id="export">Export History</button><button id="clear">Clear Cache</button></div></section>
+    <section><h2>PWA &amp; Environment</h2><p class="eyebrow">Offline caching is not configured.</p></section>
+    <button class="primary" id="save" style="width:100%;padding:14px">Commit Parameter Changes</button><p class="notice" id="notice" aria-live="polite"></p>
+  </main>
+  <nav><a href="index.html">Home</a><a href="chat.html">Workspace</a><a href="knowledge-vault.html">Vault</a><a href="settings.html" aria-current="page">Settings</a></nav>
+  <script>
+    const endpoint=document.getElementById('endpoint');
+    const topk=document.getElementById('topk');
+    const notice=document.getElementById('notice');
+    endpoint.value=localStorage.getItem('nexusrag.endpoint')||endpoint.value;
+    topk.value=localStorage.getItem('nexusrag.topK')||topk.value;
+    document.getElementById('topk-value').textContent=topk.value;
+    document.getElementById('topk').addEventListener('input',event=>document.getElementById('topk-value').textContent=event.target.value);
+    document.getElementById('ping').addEventListener('click',async()=>{
+      const result=document.getElementById('ping-result');
+      result.textContent='Connecting...';
+      try{
+        const base=endpoint.value.trim().replace(/\/+$/,'');
+        const response=await fetch(`${base}/health/ready`);
+        result.textContent=response.ok?'Backend ready':`Backend returned ${response.status}`;
+      }catch(error){
+        result.textContent='Unavailable · check endpoint or CORS';
+      }
+    });
+    document.getElementById('save').addEventListener('click',()=>{
+      try{
+        const base=new URL(endpoint.value.trim());
+        if(!['http:','https:'].includes(base.protocol))throw new Error('Use an HTTP endpoint.');
+        localStorage.setItem('nexusrag.endpoint',base.origin+base.pathname.replace(/\/+$/,''));
+        localStorage.setItem('nexusrag.topK',topk.value);
+        notice.textContent='Backend connection saved.';
+      }catch(error){
+        notice.textContent=error.message||'Enter a valid backend URL.';
+      }
+    });
+    document.getElementById('clear').addEventListener('click',()=>{document.getElementById('notice').textContent='Demo cache cleared.'});
+    document.getElementById('export').addEventListener('click',()=>{const data={endpoint:endpoint.value,answer_model:document.getElementById('model').value,embedding_model:'gemini-embedding-2-preview',top_k:topk.value};const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download='nexusrag-settings.json';link.click();URL.revokeObjectURL(link.href)});
+  </script>
+</body>
+</html>
