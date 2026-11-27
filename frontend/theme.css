@@ -207,6 +207,10 @@ a { color: inherit; }
 .workspace-card:hover { background: var(--hover-panel) !important; }
 .flow-icon { border-color: var(--line) !important; }
 
+.notice[data-state="success"] { color: var(--mint); }
+.notice[data-state="error"] { color: var(--coral); }
+.notice a { color: inherit; font-weight: 600; }
+
 select#theme-preference { min-height: 42px; }
 .theme-note { min-height: 1.5em; color: var(--muted); font-size: 12px; }
 

@@ -22,7 +22,7 @@
     <section class="stats"><div class="stat"><strong id="document-count">0</strong><span>Total Docs</span></div><div class="stat"><strong id="chunk-count">0</strong><span>Chunks</span></div><div class="stat"><strong id="storage-used">0 MB</strong><span>Stored</span></div></section>
     <label class="upload">Choose Knowledge Assets<br><span class="meta">PDF · DOCX · TXT · CSV · Max 50MB each</span><br><input id="file" type="file" accept=".pdf,.docx,.txt,.csv" multiple></label>
     <button id="process" type="button" disabled style="width:100%;padding:11px;border:0;border-radius:7px;background:var(--cyan);color:#00354a;font-weight:600;cursor:pointer">Process selected</button>
-    <p id="notice" class="notice" aria-live="polite"></p>
+    <p id="notice" class="notice" role="status" aria-live="polite" aria-atomic="true"></p>
     <div class="row"><h1 style="font-size:18px">Documents</h1><span class="meta" id="document-status">Connecting...</span></div>
     <input id="search" class="search" type="search" placeholder="Search knowledge entries..." aria-label="Search documents">
     <div id="documents"></div>
@@ -35,6 +35,17 @@
     const documentsElement=document.getElementById('documents');
     const apiEndpoint=(localStorage.getItem('nexusrag.endpoint')||'http://localhost:8000').replace(/\/+$/,'');
     const formatSize=bytes=>bytes>=1024*1024?`${(bytes/1024/1024).toFixed(1)} MB`:`${Math.max(1,Math.round(bytes/1024))} KB`;
+
+    function setNotice(message,state='info',withWorkspaceLink=false){
+      notice.dataset.state=state;
+      notice.textContent=message;
+      if(withWorkspaceLink){
+        const link=document.createElement('a');
+        link.href='chat.html';
+        link.textContent=' Open workspace';
+        notice.append(link);
+      }
+    }
 
     function renderDocuments(documents){
       documentsElement.textContent='';
@@ -82,27 +93,43 @@
     fileInput.addEventListener('change',()=>{
       const count=fileInput.files.length;
       processButton.disabled=count===0;
-      notice.textContent=count?`${count} file${count===1?'':'s'} selected.`:'';
+      setNotice(count?`${count} file${count===1?'':'s'} selected.`:'');
     });
     processButton.addEventListener('click',async()=>{
+      const selectedFiles=Array.from(fileInput.files);
+      const completed=[];
+      const failed=[];
       processButton.disabled=true;
-      try{
-        for(const file of fileInput.files){
-          notice.textContent=`Processing ${file.name}...`;
+      for(const [index,file] of selectedFiles.entries()){
+        setNotice(`Processing ${index+1} of ${selectedFiles.length}: ${file.name}...`);
+        try{
           const form=new FormData();
           form.append('file',file);
           const response=await fetch(`${apiEndpoint}/v1/documents`,{method:'POST',body:form});
           const result=await response.json();
           if(!response.ok)throw new Error(result.detail||`Request failed (${response.status})`);
-          notice.textContent=`Indexed ${result.filename}: ${result.chunks} chunks.`;
+          completed.push(result);
+        }catch(error){
+          failed.push({filename:file.name,message:error.message});
         }
-        fileInput.value='';
+      }
+      let refreshError='';
+      try{
         await refreshDocuments();
       }catch(error){
-        notice.textContent=`Processing failed: ${error.message}`;
-      }finally{
-        processButton.disabled=fileInput.files.length===0;
+        refreshError=` The document list could not refresh: ${error.message}`;
       }
+      const chunkCount=completed.reduce((total,document)=>total+document.chunks,0);
+      if(failed.length===0){
+        const summary=`Processing complete: ${completed.length} of ${selectedFiles.length} documents indexed (${chunkCount} chunks).${refreshError}`;
+        setNotice(summary,'success',completed.length>0);
+        fileInput.value='';
+      }else{
+        const names=failed.map(item=>`${item.filename} (${item.message})`).join('; ');
+        const summary=`Processing finished: ${completed.length} of ${selectedFiles.length} documents indexed; failed: ${names}.${refreshError}`;
+        setNotice(summary,'error',completed.length>0);
+      }
+      processButton.disabled=fileInput.files.length===0;
     });
     document.getElementById('search').addEventListener('input',event=>{
       const query=event.target.value.toLowerCase();
